@@ -1,0 +1,45 @@
+name: Publish banora-sdk to npm
+
+# Publishes when a tag sdk-vX.Y.Z is pushed (tag version MUST match
+# "version" in package.json), or manually from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "sdk-v*"
+
+permissions:
+  contents: read
+  id-token: write # enables npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Guard — tag version must match package.json
+        if: startsWith(github.ref, 'refs/tags/sdk-v')
+        run: |
+          TAG="${GITHUB_REF_NAME#sdk-v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "Tag sdk-v$TAG does not match package.json version $PKG" >&2
+            exit 1
+          fi
+
+      - run: npm install
+      - run: npm run build
+      - run: npm test
+
+      # Requires the NPM_TOKEN repository secret (granular token, bypass 2FA):
+      # npmjs.com -> Access Tokens -> this repo Settings -> Secrets and variables -> Actions.
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --provenance
