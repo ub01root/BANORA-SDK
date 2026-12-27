@@ -60,3 +60,4 @@ jobs:
           git add package.json package-lock.json
           git commit -m "chore: bump version to ${NEW_VERSION} [skip ci]"
           git push
+# auto-publish pipeline v2
